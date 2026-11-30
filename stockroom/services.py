@@ -12,7 +12,6 @@ from .models import Asset, Consumable, Usage
 class StockError(Exception):
     """A stock movement the store rules do not allow."""
 
-
 def next_barcode(model, prefix, width=6):
     latest = 0
     codes = model.objects.filter(barcode__startswith=prefix).values_list(
@@ -27,7 +26,6 @@ def next_barcode(model, prefix, width=6):
 
 def build_receipt_label(posted, model, prefix):
     """Prepare a printable label before the receipt is saved.
-
     A blank barcode is allocated from the store sequence. A barcode the user
     typed is kept when it is free. Nothing is written to the database.
     """
