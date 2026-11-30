@@ -64,7 +64,6 @@ def analytics(request):
 
 def attribute_catalogue(query=""):
     """Count each attribute and list the assets and consumables that use it.
-
     Matching ignores letter case. "Wireless" and "wireless" are one attribute,
     shown with the spelling that appears first.
     """
@@ -147,7 +146,6 @@ def attribute_report(request):
 
 def store_contents_rows(query="", kind=""):
     """Items physically in the IT store, marked as an asset or a consumable.
-
     An asset counts when it is in stock. A consumable counts when a quantity
     is on hand. Issued, in-repair and retired assets are left out, as are
     consumables with nothing on the shelf.
