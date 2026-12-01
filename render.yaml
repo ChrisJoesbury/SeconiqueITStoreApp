@@ -7,4 +7,4 @@ services:
     disk:
       name: it-store-data
       mountPath: /var/data
-      sizeGB: 1
+      sizeGB: 2
