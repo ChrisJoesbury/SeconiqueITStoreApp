@@ -35,5 +35,17 @@ jobs:
           scan-type: fs
           scan-ref: .
           scanners: vuln,misconfig,secret
+      - name: Scan the repository
+        uses: aquasecurity/trivy-action@v0.36.0
+        env:
+          TRIVY_MISCONFIG_SCANNERS: dockerfile,yaml
+          TRIVY_CONFIG_CHECK: policy/render_disk.rego
+          TRIVY_CHECK_NAMESPACES: user
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,misconfig,secret
           severity: HIGH,CRITICAL
           exit-code: "1"
+                severity: HIGH,CRITICAL
+                exit-code: "1"
