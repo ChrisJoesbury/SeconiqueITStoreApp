@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: seconique-it-store
+    runtime: docker
+    region: frankfurt
+    plan: starter
+    disk:
+      name: it-store-data
+      mountPath: /var/data
+      sizeGB: 1
