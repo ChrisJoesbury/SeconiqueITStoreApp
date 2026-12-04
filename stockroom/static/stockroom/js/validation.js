@@ -4,7 +4,9 @@
     if (input.validity.patternMismatch) {
       return input.dataset.patternMessage || "This value is not in the expected format.";
     }
-    if (input.validity.rangeUnderflow) return "Enter a value of at least " + input.min + ".";
+    if (input.validity.rangeUnderflow) {
+      return input.dataset.underflowMessage || "Enter a value of at least " + input.min + ".";
+    }
     if (input.validity.rangeOverflow) {
       return input.dataset.overflowMessage || "Enter a value no higher than " + input.max + ".";
     }
@@ -26,6 +28,16 @@
 
   function errorElement(input) {
     return document.getElementById(input.id + "-error");
+  }
+
+  function symbolMessage(input) {
+    if (!input.hasAttribute("data-plain-text") || !input.value) return "";
+    try {
+      if (/\p{Extended_Pictographic}/u.test(input.value)) return input.dataset.plainText;
+    } catch (error) {
+      return "";
+    }
+    return "";
   }
 
   function crossFieldMessage(input) {
@@ -58,7 +70,7 @@
   function validateInput(input) {
     if (input.disabled || input.type === "hidden") return true;
     syncConditional(input.form);
-    const message = messageFor(input) || crossFieldMessage(input) || matchMessage(input);
+    const message = messageFor(input) || symbolMessage(input) || crossFieldMessage(input) || matchMessage(input);
     const error = errorElement(input);
     if (error && (message || input.dataset.touched === "true")) {
       error.textContent = message;

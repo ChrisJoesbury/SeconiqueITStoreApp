@@ -1,4 +1,6 @@
 import re
+import unicodedata
+from datetime import date
 
 from django import forms
 from django.contrib.auth import get_user_model
@@ -12,9 +14,25 @@ from django.utils import timezone
 from .models import Asset, AssetCategory, BinLocation, Consumable, UserSetting, join_attributes
 from .roles import ADMIN, ALL, ASSIGNEE, primary_role, set_store_role
 
-BARCODE_PATTERN = r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}"
+BARCODE_PATTERN = r"(?=.*\d)[A-Za-z0-9][A-Za-z0-9._\-]{3,63}"
 BARCODE_RE = re.compile(rf"^{BARCODE_PATTERN}$")
-BARCODE_HELP = "Letters, numbers, dots, underscores or hyphens. Maximum 64 characters."
+BARCODE_HELP = (
+    "Use 4 to 64 characters: letters, numbers, dots, underscores or hyphens, "
+    "including at least one number."
+)
+EARLIEST_STOCK_DATE = date(1980, 1, 1)
+LATEST_STOCK_DATE = date(2100, 12, 31)
+DATE_RANGE_MESSAGE = "Choose a date between 01/01/1980 and 31/12/2100."
+EMOJI_MESSAGE = "Emoji are not allowed in this field."
+PLAIN_TEXT_FIELDS = (
+    "supplier",
+    "purchase_order",
+    "attributes",
+    "manufacturer",
+    "model_name",
+    "serial_number",
+)
+_BLOCKED_CHARACTER_CATEGORIES = {"So", "Sk", "Cn", "Co", "Cs", "Cf", "Cc"}
 ASSET_MAX_HOLD_HELP = (
     "The most of this asset the store should keep. Use 0 for no maximum. "
     "Analytics groups assets with the same name and category."
@@ -165,6 +183,8 @@ class AssetCreateForm(StyledModelForm):
         self.fields["category"].choices = category_choices()
         _configure_max_hold(self, ASSET_MAX_HOLD_HELP)
         _configure_attributes(self)
+        _configure_dates(self)
+        _configure_plain_text(self)
         self.fields["location"].choices = location_choices(self.initial.get("location") or "")
 
     def clean_barcode(self):
@@ -176,6 +196,7 @@ class AssetCreateForm(StyledModelForm):
     def clean(self):
         cleaned = super().clean()
         _validate_dates(self, cleaned.get("order_date"), cleaned.get("eol_date"))
+        _reject_emoji(self, cleaned)
         return _store_max_hold(cleaned)
 
 
@@ -195,6 +216,8 @@ class AssetEditForm(StyledModelForm):
         self.fields["issued_to"].widget.attrs["data-required-when-value"] = Asset.Status.ISSUED
         _configure_max_hold(self, ASSET_MAX_HOLD_HELP)
         _configure_attributes(self)
+        _configure_dates(self)
+        _configure_plain_text(self)
         current_location = self.instance.location if getattr(self.instance, "pk", None) else ""
         self.fields["location"].choices = location_choices(current_location)
 
@@ -233,6 +256,7 @@ class AssetEditForm(StyledModelForm):
     def clean(self):
         cleaned = super().clean()
         _validate_dates(self, cleaned.get("order_date"), cleaned.get("eol_date"))
+        _reject_emoji(self, cleaned)
         status = cleaned.get("status")
         issued_to = (cleaned.get("issued_to") or "").strip()
         if status == Asset.Status.ISSUED and not issued_to:
@@ -301,6 +325,7 @@ class ConsumableCreateForm(StyledModelForm):
         self.fields["category"].choices = category_choices()
         _configure_max_hold(self, CONSUMABLE_MAX_HOLD_HELP)
         _configure_attributes(self)
+        _configure_plain_text(self)
         self.fields["location"].choices = location_choices(self.initial.get("location") or "")
 
     def clean_barcode(self):
@@ -317,6 +342,7 @@ class ConsumableCreateForm(StyledModelForm):
 
     def clean(self):
         cleaned = super().clean()
+        _reject_emoji(self, cleaned)
         return _validate_consumable_max_hold(self, cleaned)
 
 
@@ -330,6 +356,7 @@ class ConsumableEditForm(StyledModelForm):
         self.fields["category"].choices = category_choices(current)
         _configure_max_hold(self, CONSUMABLE_MAX_HOLD_HELP)
         _configure_attributes(self)
+        _configure_plain_text(self)
         current_location = self.instance.location if getattr(self.instance, "pk", None) else ""
         self.fields["location"].choices = location_choices(current_location)
 
@@ -366,6 +393,7 @@ class ConsumableEditForm(StyledModelForm):
 
     def clean(self):
         cleaned = super().clean()
+        _reject_emoji(self, cleaned)
         return _validate_consumable_max_hold(self, cleaned)
 
 
@@ -738,6 +766,45 @@ def _clean_new_barcode(value, model):
     return value
 
 
+def _configure_dates(form):
+    for name in ("order_date", "eol_date"):
+        field = form.fields.get(name)
+        if field is None:
+            continue
+        field.widget.attrs["min"] = EARLIEST_STOCK_DATE.isoformat()
+        field.widget.attrs["max"] = LATEST_STOCK_DATE.isoformat()
+        field.widget.attrs["data-underflow-message"] = DATE_RANGE_MESSAGE
+        field.widget.attrs["data-overflow-message"] = DATE_RANGE_MESSAGE
+
+
+def _configure_plain_text(form):
+    for name in PLAIN_TEXT_FIELDS:
+        field = form.fields.get(name)
+        if field is None:
+            continue
+        field.widget.attrs["data-plain-text"] = EMOJI_MESSAGE
+
+
+def _has_emoji(value):
+    for char in str(value or ""):
+        if ord(char) > 0xFFFF or unicodedata.category(char) in _BLOCKED_CHARACTER_CATEGORIES:
+            return True
+    return False
+
+
+def _reject_emoji(form, cleaned):
+    for name in PLAIN_TEXT_FIELDS:
+        if name not in form.fields:
+            continue
+        if _has_emoji(cleaned.get(name)):
+            form.add_error(name, EMOJI_MESSAGE)
+    return cleaned
+
+
 def _validate_dates(form, order_date, eol_date):
+    if order_date and not EARLIEST_STOCK_DATE <= order_date <= LATEST_STOCK_DATE:
+        form.add_error("order_date", DATE_RANGE_MESSAGE)
+    if eol_date and not EARLIEST_STOCK_DATE <= eol_date <= LATEST_STOCK_DATE:
+        form.add_error("eol_date", DATE_RANGE_MESSAGE)
     if order_date and eol_date and eol_date < order_date:
         form.add_error("eol_date", "End of life must be on or after the order date.")

@@ -22,7 +22,6 @@ media/
 staticfiles/
 
 # SQLite write-ahead files. The database itself is kept:
-# the assessment brief asks for db.sqlite3 in the repository.
 *.sqlite3-journal
 db.sqlite3-journal
 

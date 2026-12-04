@@ -304,6 +304,144 @@ class ReceiptLabelTests(TestCase):
         self.assertFalse(Consumable.objects.filter(pk="TONER-1").exists())
 
 
+class InputChecksTests(TestCase):
+    def test_a_word_is_not_accepted_as_a_barcode(self):
+        form = AssetCreateForm(data=_asset_data(barcode="hello"))
+        self.assertFalse(form.is_valid())
+        self.assertIn("barcode", form.errors)
+
+    def test_store_and_scanned_barcodes_are_accepted(self):
+        for barcode in ("SEC-A-000099", "TONER-1", "1234567890123"):
+            form = AssetCreateForm(data=_asset_data(barcode=barcode))
+            self.assertNotIn("barcode", form.errors, form.errors)
+
+    def test_dates_cannot_be_centuries_away(self):
+        form = AssetCreateForm(
+            data=_asset_data(order_date="1024-01-01", eol_date="3024-01-01")
+        )
+        self.assertFalse(form.is_valid())
+        self.assertIn("order_date", form.errors)
+        self.assertIn("eol_date", form.errors)
+
+    def test_emoji_are_rejected_on_the_stock_text_fields(self):
+        form = AssetCreateForm(
+            data=_asset_data(
+                supplier="Acme 😀",
+                purchase_order="PO😀",
+                attributes="wireless, 😀",
+                manufacturer="Dell😀",
+                model_name="X😀",
+                serial_number="SN😀",
+            )
+        )
+        self.assertFalse(form.is_valid())
+        for field in (
+            "supplier",
+            "purchase_order",
+            "attributes",
+            "manufacturer",
+            "model_name",
+            "serial_number",
+        ):
+            self.assertIn(field, form.errors)
+
+
+class StandardActionTests(TestCase):
+    def setUp(self):
+        self.user = _user("keeper.actions", STANDARD)
+        assignee = User.objects.create_user(
+            username="alex.morgan",
+            password="Ledger-day-1947",
+            first_name="Alex",
+            last_name="Morgan",
+        )
+        assignee.groups.add(Group.objects.get(name=ASSIGNEE))
+        self.client.force_login(self.user)
+        self.asset = Asset.objects.create(
+            barcode="SEC-A-000501",
+            name="Dock",
+            category="Docking station",
+            location="IT store",
+            order_date=date(2026, 1, 1),
+            eol_date=date(2030, 1, 1),
+        )
+        self.item = Consumable.objects.create(
+            barcode="SEC-C-000501",
+            name="HDMI cable",
+            category="Cable",
+            location="Goods In",
+            quantity_on_hand=4,
+            unit="each",
+        )
+
+    def test_sign_out_settings_stocktake_and_stock_movements(self):
+        settings_saved = self.client.post(
+            reverse("user_settings"),
+            {
+                "records_per_page": "25",
+                "default_location": "Main Store",
+                "eol_warning_days": "90",
+                "scanner_auto_submit": "on",
+            },
+        )
+        self.assertRedirects(settings_saved, reverse("user_settings"))
+
+        scanned = self.client.post(
+            reverse("stocktake_assets"),
+            {"step": "scan", "barcode": self.asset.barcode},
+        )
+        self.assertRedirects(scanned, reverse("stocktake_assets"))
+        undone = self.client.post(
+            reverse("stocktake_assets"),
+            {"step": "remove", "barcode": self.asset.barcode},
+        )
+        self.assertRedirects(undone, reverse("stocktake_assets"))
+        self.assertNotIn(self.asset.barcode, self.client.session.get("asset_stocktake", []))
+
+        received = self.client.post(reverse("asset_create"), _asset_data(name="Spare dock"))
+        spare = Asset.objects.get(name="Spare dock")
+        self.assertRedirects(received, reverse("asset_label", args=[spare.barcode]))
+
+        goods_in = self.client.post(
+            reverse("goods_in_consumable"),
+            {"step": "confirm", "barcode": self.item.barcode, "quantity": "1", "notes": ""},
+        )
+        self.assertRedirects(goods_in, reverse("consumable_detail", args=[self.item.barcode]))
+
+        issued = self.client.post(
+            reverse("goods_out_asset"),
+            {"step": "confirm", "barcode": self.asset.barcode, "issued_to": "Alex Morgan"},
+        )
+        self.assertRedirects(issued, reverse("asset_detail", args=[self.asset.barcode]))
+
+        completed = self.client.post(reverse("stocktake_assets"), {"step": "complete"})
+        self.assertRedirects(completed, reverse("asset_list"))
+
+        signed_out = self.client.post(reverse("logout"))
+        self.assertRedirects(signed_out, reverse("login"))
+
+
+def _asset_data(**overrides):
+    data = {
+        "barcode": "",
+        "name": "Laptop",
+        "category": "Laptop",
+        "attributes": "wireless",
+        "manufacturer": "Dell",
+        "model_name": "Latitude",
+        "serial_number": "SN1",
+        "order_date": "2026-01-01",
+        "eol_date": "2030-01-01",
+        "location": "Main Store",
+        "max_qty_to_hold": "0",
+        "supplier": "Seconique",
+        "purchase_order": "PO1",
+        "notes": "",
+    }
+    data.update(overrides)
+    return data
+
+
 def _user(username, role):
     user = User.objects.create_user(username=username, password="Ledger-day-1947")
     user.groups.add(Group.objects.get(name=role))
