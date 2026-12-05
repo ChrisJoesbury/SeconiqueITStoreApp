@@ -6,11 +6,7 @@ ENV PYTHONUNBUFFERED=1
 WORKDIR /app
 
 RUN addgroup --system app && adduser --system --ingroup app app \
-    && apt-get update \
-    && apt-get install -y --no-install-recommends sudo \
-    && rm -rf /var/lib/apt/lists/* \
-    && printf '%s\n' 'app ALL=(root) NOPASSWD: /bin/mkdir -p /var/data, /bin/cp /app/db.sqlite3 /var/data/db.sqlite3, /bin/chown -R app /var/data' > /etc/sudoers.d/app-disk \
-    && chmod 440 /etc/sudoers.d/app-disk
+    && command -v setpriv
 
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
@@ -23,6 +19,9 @@ RUN python manage.py collectstatic --noinput \
 COPY entrypoint.sh /entrypoint.sh
 RUN sed -i 's/\r$//' /entrypoint.sh && chmod +x /entrypoint.sh
 
-USER app
+# Render mounts /var/data as root and sets no-new-privileges, so sudo cannot
+# change the owner. The entrypoint starts as root, gives that directory to
+# app, then drops privileges before Gunicorn. See .trivyignore.
+USER root
 
 ENTRYPOINT ["/entrypoint.sh"]

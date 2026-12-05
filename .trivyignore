@@ -1,0 +1,5 @@
+# Render sets no-new-privileges, so the app user cannot sudo to claim the
+# root-owned disk at /var/data. The image starts as root only for that
+# handoff. entrypoint.sh then drops to app before Gunicorn. DS-0002 looks
+# at the Dockerfile user, not the process that serves the site.
+AVD-DS-0002
