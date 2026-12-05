@@ -70,11 +70,34 @@ TEMPLATES = [
 WSGI_APPLICATION = 'config.wsgi.application'
 
 
+def _database_path():
+    """Local runs use the project database. Render uses the persistent disk."""
+
+    if DEBUG:
+        return BASE_DIR / 'db.sqlite3'
+    data_dir = Path('/var/data')
+    try:
+        data_dir.mkdir(parents=True, exist_ok=True)
+        probe = data_dir / '.write-test'
+        probe.write_text('ok', encoding='utf-8')
+        probe.unlink()
+    except OSError as exc:
+        from django.core.exceptions import ImproperlyConfigured
+
+        raise ImproperlyConfigured(
+            f'The store database directory {data_dir} is not writable: {exc}'
+        ) from exc
+    return data_dir / 'db.sqlite3'
+
+
 # Database
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': Path('/var/data/db.sqlite3') if not DEBUG else BASE_DIR / 'db.sqlite3',
+        'NAME': _database_path(),
+        'OPTIONS': {
+            'timeout': 20,
+        },
     }
 }
 

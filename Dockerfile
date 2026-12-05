@@ -15,6 +15,7 @@ COPY . .
 RUN python manage.py collectstatic --noinput \
     && chown -R app:app /app
 
-USER app
+COPY entrypoint.sh /entrypoint.sh
+RUN sed -i 's/\r$//' /entrypoint.sh && chmod +x /entrypoint.sh
 
-CMD ["sh", "-c", "python manage.py migrate && gunicorn config.wsgi:application --bind 0.0.0.0:${PORT:-8000}"]
+ENTRYPOINT ["/entrypoint.sh"]
