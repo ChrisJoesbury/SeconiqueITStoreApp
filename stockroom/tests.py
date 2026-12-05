@@ -345,6 +345,23 @@ class InputChecksTests(TestCase):
         ):
             self.assertIn(field, form.errors)
 
+    def test_an_older_barcode_still_opens_on_the_list_pages(self):
+        _user("store.admin.links", ADMIN)
+        self.client.force_login(User.objects.get(username="store.admin.links"))
+        Asset.objects.create(
+            barcode="hello",
+            name="Spare keyboard",
+            category="Peripheral",
+            attributes="wireless",
+            order_date=date(2026, 1, 1),
+            eol_date=date(2029, 1, 1),
+        )
+        self.assertEqual(reverse("asset_detail", args=["hello"]), "/assets/hello/")
+        for url in ("asset_list", "store_contents", "attribute_report"):
+            response = self.client.get(reverse(url))
+            self.assertEqual(response.status_code, 200)
+            self.assertContains(response, "hello")
+
 
 class StandardActionTests(TestCase):
     def setUp(self):

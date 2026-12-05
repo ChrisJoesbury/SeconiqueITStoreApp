@@ -1,5 +1,7 @@
 class BarcodeConverter:
-    regex = r"(?=.*\d)[A-Za-z0-9][A-Za-z0-9._\-]{3,63}"
+    # New barcodes are checked on the form. The address also has to open a
+    # barcode already stored, including one saved before that check.
+    regex = r"[^/]{1,64}"
 
     def to_python(self, value):
         return value
