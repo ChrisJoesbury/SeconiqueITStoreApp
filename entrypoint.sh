@@ -1,15 +1,27 @@
 #!/bin/sh
-# Prepare the Render disk, then run the site as the app user.
+# The image runs as app (Trivy DS-0002). On Render the disk at /var/data is
+# owned by root, so the app user is allowed to hand that one directory over
+# before the site starts.
 set -eu
 
-mkdir -p /var/data
+prepare_disk() {
+  if [ "$(id -u)" = "0" ]; then
+    mkdir -p /var/data
+    if [ ! -s /var/data/db.sqlite3 ] && [ -f /app/db.sqlite3 ]; then
+      cp /app/db.sqlite3 /var/data/db.sqlite3
+    fi
+    chown -R app /var/data
+    return
+  fi
 
-# A new disk has no store database. Seed it once from the copy in the image.
-# An existing disk database is left in place.
-if [ ! -s /var/data/db.sqlite3 ] && [ -f /app/db.sqlite3 ]; then
-  cp /app/db.sqlite3 /var/data/db.sqlite3
-fi
+  sudo -n /bin/mkdir -p /var/data
+  if [ ! -s /var/data/db.sqlite3 ] && [ -f /app/db.sqlite3 ]; then
+    sudo -n /bin/cp /app/db.sqlite3 /var/data/db.sqlite3
+  fi
+  sudo -n /bin/chown -R app /var/data
+}
 
-chown -R app:app /var/data
-
-exec su -s /bin/sh app -c "cd /app && python manage.py migrate && exec gunicorn config.wsgi:application --bind 0.0.0.0:${PORT:-8000}"
+prepare_disk
+cd /app
+python manage.py migrate
+exec gunicorn config.wsgi:application --bind "0.0.0.0:${PORT:-8000}"
