@@ -125,7 +125,9 @@ class StoreLoginForm(AuthenticationForm):
         super().__init__(*args, **kwargs)
         _style(self)
         self.fields["username"].widget.attrs["autofocus"] = True
-
+        
+# Blocks non-login Assignee accounts and enforces Django password validators
+# to mitigate authentication failures (OWASP Foundation, 2025c).
     def confirm_login_allowed(self, user):
         super().confirm_login_allowed(user)
         if primary_role(user) == ASSIGNEE:
