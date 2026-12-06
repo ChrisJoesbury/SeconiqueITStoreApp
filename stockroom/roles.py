@@ -1,4 +1,5 @@
-"""Store roles named in the assignment brief."""
+"""Store roles enforcing the Principle of Least Privilege (Badman and Kosinski, n.d.)
+and mitigating Broken Access Control (OWASP Foundation, 2025a)."""
 
 from django.contrib.auth.models import Group
 
