@@ -30,6 +30,7 @@ jobs:
       - name: Run tests
         run: python manage.py test stockroom.tests --verbosity 2
 
+# Automated IaC, secret, and vulnerability scanning via Trivy (Aqua Security, no date).
   trivy:
     name: Trivy scan
     runs-on: ubuntu-latest
