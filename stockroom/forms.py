@@ -14,6 +14,8 @@ from django.utils import timezone
 from .models import Asset, AssetCategory, BinLocation, Consumable, UserSetting, join_attributes
 from .roles import ADMIN, ALL, ASSIGNEE, primary_role, set_store_role
 
+# Strict allow-list regex and character filtering to prevent injection attacks
+# (OWASP Foundation, 2025b; Django Software Foundation, 2026).
 BARCODE_PATTERN = r"(?=.*\d)[A-Za-z0-9][A-Za-z0-9._\-]{3,63}"
 BARCODE_RE = re.compile(rf"^{BARCODE_PATTERN}$")
 BARCODE_HELP = (
