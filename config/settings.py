@@ -130,7 +130,8 @@ STATIC_URL = 'static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 
-# Production Security Hardening (Automatically enabled when DEBUG=False on Render) - (OWASP Top 10 security controls)
+# Production HTTPS, HSTS, and secure cookie hardening following Django security
+# guidelines (Django Software Foundation, 2026) and OWASP controls (OWASP Foundation, 2026).
 if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
     SECURE_SSL_REDIRECT = True
