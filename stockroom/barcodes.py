@@ -3,7 +3,7 @@ from io import BytesIO
 from barcode import Code128
 from barcode.writer import SVGWriter
 
-
+# Generates inline Code 128 SVG labels using python-barcode (Django Software Foundation, 2026).
 def barcode_svg(value):
     """Return an inline SVG for a Code 128 barcode, without an XML declaration."""
     buffer = BytesIO()
